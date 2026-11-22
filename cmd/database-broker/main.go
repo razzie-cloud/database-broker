@@ -15,11 +15,15 @@ import (
 	"github.com/razzie-cloud/database-broker/internal/broker"
 	"github.com/razzie-cloud/database-broker/internal/config"
 	"github.com/razzie-cloud/database-broker/internal/health"
+	"github.com/razzie-cloud/database-broker/internal/healthcheck"
 	"github.com/razzie-cloud/database-broker/internal/logging"
 	"github.com/razzie-cloud/database-broker/internal/router"
 )
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "healthcheck" {
+		os.Exit(healthcheck.Run())
+	}
 	if err := logging.Setup("database-broker"); err != nil {
 		slog.Error(err.Error(), "event", "config.invalid", "field", "LOG_LEVEL")
 		os.Exit(1)
