@@ -113,7 +113,7 @@ func (p *Policy) validate(deployment string) error {
 		for i, g := range c.Allow {
 			g.Adapter = names.Adapter(g.Adapter)
 			g.Instance = names.Instance(g.Instance)
-			if (g.Adapter != "postgres" && g.Adapter != "dragonfly" && g.Adapter != "valkey") || !names.ValidInstance(g.Instance) || len(g.Instance) > 128 || grants[g] {
+			if (g.Adapter != "postgres" && g.Adapter != "dragonfly" && g.Adapter != "valkey" && g.Adapter != "nats") || !names.ValidInstance(g.Instance) || len(g.Instance) > 128 || grants[g] {
 				return bad
 			}
 			grants[g] = true

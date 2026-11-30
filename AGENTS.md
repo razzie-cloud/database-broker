@@ -26,13 +26,12 @@ changes alone do not update that image.
   encoding, and error-to-HTTP translation. Tests use mocked broker interfaces.
 - `internal/adapter/interface.go` defines backend operations and the instance
   methods `GetJSON` and `GetURI`. Backend implementations live in `postgres/`,
-  `dragonfly/`, and `valkey/`, with response models and URI construction in
-  `instance.go`.
+  `dragonfly/`, `valkey/`, and `nats/`.
 - `internal/adapter/postgres/migrations.go` contains versioned go-rel metadata
   migrations, applied during PostgreSQL adapter construction.
 - `internal/util/` provides URI host/port parsing and cryptographic random
   credentials. `Dockerfile` builds the binary; `docker-compose.yml` supplies
-  local PostgreSQL, Dragonfly, Valkey, and broker services.
+  local PostgreSQL, Dragonfly, Valkey, NATS, and broker services.
 
 ## Configuration and local running
 
@@ -49,6 +48,8 @@ configuration consistent when changing settings.
 | `DRAGONFLY_PASSWORD_FILE` | `--dragonfly-password-file` | unset |
 | `VALKEY_URI` | `--valkey-uri` | unset |
 | `VALKEY_PASSWORD_FILE` | `--valkey-password-file` | unset |
+| `NATS_URI` | `--nats-uri` | unset |
+| `NATS_IDENTITY_FILE` | `--nats-identity-file` | unset |
 
 Each backend is enabled only when its URI is supplied. Dragonfly registers
 both `dragonfly` and `redis` against the same adapter. Valkey registers only
@@ -62,7 +63,7 @@ environment files out of Git and diagnostic output.
 
 Run with `go run ./cmd/database-broker` after setting local backend URIs, or
 use `docker compose up --build` against a disposable local Docker daemon.
-Compose publishes ports 5432, 6379 (Dragonfly), 6380 (Valkey), and 8080; check
+Compose publishes ports 4222 (NATS), 5432, 6379 (Dragonfly), 6380 (Valkey), and 8080; check
 for conflicts with other local stacks. Backend hosts in returned URIs come from the configured backend
 URI, so they must be reachable by the intended consumer.
 
@@ -259,6 +260,20 @@ Keep the ACL file with RDB/AOF data in backups. Retries use the same reservation
 published lookups retain credentials. Return redis/rediss URIs selecting the
 allocated database and preserving TLS. Exhaustion fails without creating a user.
 See [Valkey operations](docs/reference.md#valkey) for capacity and persistence.
+
+### NATS provisioning
+
+The `nats` adapter uses a dedicated operator-mode server with JetStream and the
+full account resolver. Use a private, shared broker identity on all replicas.
+Compose's one-shot initializer reuses the identity volume or imports the older
+`.local/nats/` files before starting NATS. Keep the private identity mounted only
+in the initializer and broker.
+Reserve each random account and user in JetStream KV using CAS. Push the
+reserved, signed account claim through the system account and mark the entry
+ready after the resolver acknowledges it. Listings include only ready entries.
+The JSON endpoint returns standard NATS credentials alongside the server URI.
+Preserve the resolver state, JetStream store, and identity together. See the
+[NATS reference](docs/reference.md#nats-jetstream).
 
 All adapters list their metadata registry rather than discovering all backend
 databases/users/namespaces. PostgreSQL sorts stored instance names; Dragonfly

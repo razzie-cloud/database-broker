@@ -1,7 +1,7 @@
 # Database Broker
 
 An internal HTTP service that creates per-application PostgreSQL databases,
-Dragonfly namespaces, and Valkey numbered databases on demand. An application
+Dragonfly namespaces, Valkey numbered databases, and NATS JetStream accounts on demand. An application
 requests a named instance and receives credentials and a connection URI;
 repeated requests return the saved credentials. Applications then connect
 directly to the database server.
@@ -11,12 +11,13 @@ both use Dragonfly's Redis-compatible namespaces; ordinary Redis cannot replace
 Dragonfly as the provisioning backend. The `valkey` adapter requires Valkey 9.1.0
 or newer and restricts each application's user to one database. Pub/sub is
 disabled for every provisioned Valkey user; the administrator retains access.
+The `nats` adapter gives each app its own JetStream account and NATS credentials.
 
 ## Try it locally
 
 You need Git, Go 1.27 and Docker with the Compose plugin. The included stack starts the
-broker, PostgreSQL, Dragonfly, and Valkey with local development credentials.
-Ports 5432, 6379, 6380, and 8080 must be free.
+broker, PostgreSQL, Dragonfly, Valkey, and NATS with local development credentials.
+Ports 4222, 5432, 6379, 6380, and 8080 must be free.
 
 ```sh
 git clone https://github.com/razzie-cloud/database-broker.git
@@ -32,10 +33,14 @@ curl --fail --get --data-urlencode client=example \
 ```
 
 The request creates `example` if needed and returns its PostgreSQL connection URI.
+Compose initializes the NATS identity on startup and persists it in `nats_identity`.
 Use `redis` in place of `postgres` to provision a Dragonfly namespace, or `valkey`
 to provision a Valkey database. Returned URIs use the Compose backend hostnames,
 so consumers must share its Docker
 network; see [configuration](docs/reference.md#development-and-checks) for host-based clients.
+For NATS, use `/v1/instances/nats/example` and save the JSON response privately.
+Its `credentials` field contains the NATS credentials file. See the
+[NATS JetStream reference](docs/reference.md#nats-jetstream) for usage.
 
 ## Use it with your backends
 
@@ -45,6 +50,7 @@ existing metadata database and an account with database/role creation privileges
 Dragonfly needs administrative ACL permissions. Valkey needs a dedicated standalone
 server, an administrative account, and at least two configured databases (one is
 reserved for broker metadata). See [Valkey configuration](docs/reference.md#valkey).
+Set `NATS_URI` and `NATS_IDENTITY_FILE` to enable NATS in operator mode.
 `SERVICE_PORT` defaults to `8080`.
 
 | GET endpoint | Result |

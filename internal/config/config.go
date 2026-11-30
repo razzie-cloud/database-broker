@@ -24,6 +24,8 @@ type Config struct {
 	DragonflyPasswordFile string `arg:"--dragonfly-password-file,env:DRAGONFLY_PASSWORD_FILE"`
 	ValkeyURI             string `arg:"--valkey-uri,env:VALKEY_URI"`
 	ValkeyPasswordFile    string `arg:"--valkey-password-file,env:VALKEY_PASSWORD_FILE"`
+	NATSURI               string `arg:"--nats-uri,env:NATS_URI"`
+	NATSIdentityFile      string `arg:"--nats-identity-file,env:NATS_IDENTITY_FILE"`
 }
 
 func Load() (*Config, error) {

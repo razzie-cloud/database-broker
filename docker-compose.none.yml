@@ -1,7 +1,8 @@
 # Explicit opt-out, without development policy/key/token resources.
 services:
   broker:
-    volumes: !reset []
+    volumes: !override
+      - nats_identity:/run/nats:ro
     environment:
       AUTH_MODE: none
       AUTH_POLICY_FILE: ""

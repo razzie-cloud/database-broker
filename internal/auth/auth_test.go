@@ -98,6 +98,18 @@ func TestPostgresGrantNameLength(t *testing.T) {
 		}
 	}
 }
+
+func TestNATSGrant(t *testing.T) {
+	p := policy(t, strings.Replace(fixture, "adapter: REDIS", "adapter: NATS", 1))
+	v, err := NewVerifier(p, map[string][]byte{"k1": bytes.Repeat([]byte{3}, 32)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !v.Allows("files", "nats", "files") || v.Allows("files", "nats", "other") || v.Allows("files", "valkey", "files") {
+		t.Fatal("NATS grant must be scoped to its adapter and instance")
+	}
+}
+
 func TestEnvelopeAndRotation(t *testing.T) {
 	p := policy(t, fixture)
 	key := bytes.Repeat([]byte{3}, 32)

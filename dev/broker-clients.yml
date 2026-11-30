@@ -11,3 +11,5 @@ clients:
         instance: example
       - adapter: valkey
         instance: example
+      - adapter: nats
+        instance: example

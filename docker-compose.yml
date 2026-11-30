@@ -43,13 +43,41 @@ services:
       retries: 5
       start_period: 5s
 
+  nats-init:
+    build: &broker-build
+      context: .
+      network: host
+    command: ["nats-prepare", "/identity/nats", "/data", "/workspace/.local/nats"]
+    network_mode: none
+    healthcheck:
+      disable: true
+    volumes:
+      - .:/workspace:ro
+      - nats_identity:/identity
+      - nats_data:/data
+
+  nats:
+    image: nats:2.15.3-alpine
+    command: ["-c", "/data/nats.conf"]
+    volumes:
+      - nats_data:/data
+    ports:
+      - "127.0.0.1:4222:4222"
+    depends_on:
+      nats-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
   broker:
     volumes:
       - ./dev/broker-clients.yml:/run/configs/broker_policy.yml:ro
       - ./.local/broker-auth/master:/run/secrets/broker_master:ro
-    build:
-      context: .
-      network: host
+      - nats_identity:/run/nats:ro
+    build: *broker-build
     environment:
       AUTH_MODE: token
       AUTH_POLICY_FILE: /run/configs/broker_policy.yml
@@ -58,6 +86,8 @@ services:
       POSTGRES_URI: postgres://admin:adminpass@postgres:5432/broker?sslmode=disable
       DRAGONFLY_URI: redis://:adminpass@dragonfly:6379/0
       VALKEY_URI: redis://:adminpass@valkey:6379/0
+      NATS_URI: nats://nats:4222
+      NATS_IDENTITY_FILE: /run/nats/nats/broker.json
       SERVICE_PORT: 8080
     depends_on:
       postgres:
@@ -66,5 +96,11 @@ services:
         condition: service_healthy
       valkey:
         condition: service_healthy
+      nats:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8080:8080"
+
+volumes:
+  nats_data:
+  nats_identity:

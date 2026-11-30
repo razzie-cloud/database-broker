@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/razzie-cloud/database-broker/internal/adapter/dragonfly"
+	"github.com/razzie-cloud/database-broker/internal/adapter/nats"
 	"github.com/razzie-cloud/database-broker/internal/adapter/postgres"
 	"github.com/razzie-cloud/database-broker/internal/adapter/valkey"
 	"github.com/razzie-cloud/database-broker/internal/broker"
@@ -23,6 +24,34 @@ import (
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "healthcheck" {
 		os.Exit(healthcheck.Run())
+	}
+	if len(os.Args) > 1 && os.Args[1] == "nats-init" {
+		if len(os.Args) != 3 {
+			fmt.Fprintln(os.Stderr, "Usage: database-broker nats-init <new-directory|->")
+			os.Exit(2)
+		}
+		var err error
+		if os.Args[2] == "-" {
+			err = nats.Export(os.Stdout)
+		} else {
+			err = nats.Init(os.Args[2])
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "nats-prepare" {
+		if len(os.Args) != 5 {
+			fmt.Fprintln(os.Stderr, "Usage: database-broker nats-prepare <identity-directory> <data-directory> <legacy-directory>")
+			os.Exit(2)
+		}
+		if err := nats.Prepare(os.Args[2], os.Args[3], os.Args[4]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
 	}
 	if err := logging.Setup("database-broker"); err != nil {
 		slog.Error(err.Error(), "event", "config.invalid", "field", "LOG_LEVEL")
@@ -80,6 +109,16 @@ func run() error {
 		checks = append(checks, health.Check{Name: "valkey", Ping: v.Ping})
 	}
 
+	if cfg.NATSURI != "" {
+		n, err := nats.New(cfg.NATSURI, cfg.NATSIdentityFile)
+		if err != nil {
+			return logging.Wrap("nats_init", err)
+		}
+		defer n.Close()
+		b.RegisterAdapter("nats", n)
+		checks = append(checks, health.Check{Name: "nats", Ping: n.Ping})
+	}
+
 	monitor := health.New(checks...)
 	stopHealth := monitor.Start(context.Background())
 	defer stopHealth()
@@ -94,6 +133,9 @@ func run() error {
 	}
 	if cfg.ValkeyURI != "" {
 		adapters = append(adapters, "valkey")
+	}
+	if cfg.NATSURI != "" {
+		adapters = append(adapters, "nats")
 	}
 	if len(adapters) == 0 {
 		slog.Warn("No backends configured; readiness will fail", "event", "broker.no_backends")
